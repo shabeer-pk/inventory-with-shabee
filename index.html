@@ -37,7 +37,7 @@
     <div class="w-full max-w-sm bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-6">
         <div class="flex flex-col items-center mb-6">
             <div class="w-14 h-14 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-md mb-3"><i class="fa-solid fa-server text-2xl"></i></div>
-            <h1 class="text-xl font-bold">Inventory with Shabee</h1>
+            <h1 id="loginTitle" class="text-xl font-bold">Inventory with Shabee</h1>
             <p class="text-xs text-slate-500 dark:text-slate-400">Sign in to continue</p>
         </div>
         <form onsubmit="doLogin(event)" class="space-y-4">
@@ -56,7 +56,7 @@
             <div class="flex items-center gap-3 min-w-0">
                 <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-md shrink-0"><i class="fa-solid fa-server"></i></div>
                 <div class="min-w-0">
-                    <h1 class="text-lg font-bold leading-tight">Inventory with Shabee</h1>
+                    <div class="flex items-center gap-2"><h1 id="appTitle" class="text-lg font-bold leading-tight">Inventory with Shabee</h1><button onclick="openSettings()" title="Edit app name" class="p-1 text-slate-400 hover:text-brand-600"><i class="fa-solid fa-pen text-xs"></i></button></div>
                     <p id="userEmail" class="text-xs text-slate-500 dark:text-slate-400 truncate"></p>
                 </div>
             </div>
@@ -161,7 +161,7 @@
 
     <footer class="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 py-4 mt-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-xs text-slate-500 dark:text-slate-400 flex flex-col sm:flex-row justify-between gap-2">
-            <p>Inventory with Shabee</p>
+            <p>Created by Shabee</p>
             <p><i class="fa-solid fa-cloud text-emerald-500 mr-1"></i> Synced live across your devices</p>
         </div>
     </footer>
@@ -259,6 +259,25 @@
                     <i class="fa-solid fa-file-import mr-2"></i> Choose JSON backup file
                     <input type="file" accept="application/json,.json" class="hidden" onchange="restoreFromLocalFile(this)">
                 </label>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= APP NAME SETTINGS ================= -->
+<div id="settingsModal" class="fixed inset-0 z-50 hidden overflow-y-auto">
+    <div class="flex items-center justify-center min-h-screen px-4 py-8">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeModal('settingsModal')"></div>
+        <div class="relative w-full max-w-md p-6 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl space-y-4">
+            <div class="flex items-center justify-between"><h3 class="text-lg font-bold">App name</h3><button onclick="closeModal('settingsModal')" class="p-2 text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button></div>
+            <div>
+                <label class="lbl" for="appNameInput">Display name</label>
+                <input id="appNameInput" class="inp" maxlength="60" onkeydown="if(event.key==='Enter'){event.preventDefault();saveAppName();}">
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Shown in the header, login screen and browser tab. Synced to all your devices.</p>
+            <div class="flex justify-end gap-3 pt-2">
+                <button onclick="closeModal('settingsModal')" class="btn border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700">Cancel</button>
+                <button onclick="saveAppName()" class="btn bg-brand-600 text-white hover:bg-brand-700">Save</button>
             </div>
         </div>
     </div>
@@ -380,6 +399,10 @@ function startListeners() {
         refreshAll();
     }, onSyncError));
 
+    unsubs.push(db.collection('meta').doc('settings').onSnapshot(snap => {
+        applyAppName(snap.exists ? snap.data().appName : DEFAULT_APP_NAME);
+    }, onSyncError));
+
     unsubs.push(db.collection('meta').doc('categories').onSnapshot(snap => {
         if (!snap.exists) { db.collection('meta').doc('categories').set({ list: DEFAULT_CATEGORIES }); return; }
         categories = Array.isArray(snap.data().list) ? snap.data().list : [];
@@ -389,6 +412,33 @@ function startListeners() {
 
 function setBranchList(list) { db.collection('meta').doc('branches').set({ list }); }
 function setCategoryList(list) { db.collection('meta').doc('categories').set({ list }); }
+
+// =====================================================================
+// APP NAME (editable, synced across devices)
+// =====================================================================
+const DEFAULT_APP_NAME = 'Inventory with Shabee';
+let appName = DEFAULT_APP_NAME;
+
+function applyAppName(name) {
+    appName = (name && name.trim()) || DEFAULT_APP_NAME;
+    $('appTitle').textContent = appName;
+    $('loginTitle').textContent = appName;
+    document.title = appName;
+}
+
+function openSettings() {
+    $('appNameInput').value = appName;
+    openModal('settingsModal');
+    $('appNameInput').focus();
+}
+
+function saveAppName() {
+    const name = $('appNameInput').value.trim();
+    if (!name) return showToast('Name cannot be empty.', 'error');
+    db.collection('meta').doc('settings').set({ appName: name }, { merge: true });
+    closeModal('settingsModal');
+    showToast('App name updated', 'success');
+}
 
 function getAllBranches() {
     return [...new Set([...branchList, ...assets.map(a => a.branch).filter(Boolean)])].sort();
