@@ -972,7 +972,7 @@ function askConfirm(title, message, actionLabel, onConfirm) {
     openModal('confirmModal');
 }
 
-const RESTORE_WARNING = 'ബാക്കപ്പിലെ ഐറ്റങ്ങൾ ചേർക്കും. ഒരേ ID ഉള്ള ഐറ്റങ്ങൾ ബാക്കപ്പിലെ പതിപ്പ് കൊണ്ട് മാറും. ഇപ്പോഴുള്ള മറ്റ് ഐറ്റങ്ങൾ നീക്കം ചെയ്യില്ല. തുടരണോ?';
+const RESTORE_WARNING = 'Items from the backup will be added. Items with the same ID will be replaced by the backup version. Other current items will not be deleted. Continue?';
 
 function restoreFromDrive(fileId) {
     askConfirm('Restore from Drive', RESTORE_WARNING, 'Restore', async () => {
