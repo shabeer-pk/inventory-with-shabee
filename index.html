@@ -28,6 +28,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col">
 
@@ -62,7 +63,9 @@
             <div class="flex items-center gap-2">
                 <button onclick="exportToExcel()" title="Excel (.xlsx)" class="btn border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600"><i class="fa-solid fa-file-excel text-emerald-600 dark:text-emerald-400"></i> <span class="hidden md:inline">Excel</span></button>
                 <button onclick="exportToCSV()" title="CSV" class="btn border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600"><i class="fa-solid fa-file-csv text-emerald-600 dark:text-emerald-400"></i> <span class="hidden md:inline">CSV</span></button>
-                <button onclick="downloadJSONBackup()" title="Backup" class="btn border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600"><i class="fa-solid fa-download text-brand-600 dark:text-brand-400"></i> <span class="hidden md:inline">Backup</span></button>
+                <button onclick="downloadJSONBackup()" title="Download JSON backup" class="btn border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600"><i class="fa-solid fa-download text-brand-600 dark:text-brand-400"></i> <span class="hidden md:inline">Backup</span></button>
+                <button onclick="backupNowToDrive()" title="Backup to Google Drive" class="btn border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600"><i class="fa-brands fa-google-drive text-sky-600 dark:text-sky-400"></i> <span class="hidden md:inline">Drive</span></button>
+                <button onclick="openRestoreModal()" title="Restore backup" class="btn border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600"><i class="fa-solid fa-clock-rotate-left text-amber-600 dark:text-amber-400"></i> <span class="hidden md:inline">Restore</span></button>
                 <button onclick="toggleDarkMode()" aria-label="Dark mode" class="p-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700"><i id="themeIcon" class="fa-solid fa-moon"></i></button>
                 <button onclick="logout()" title="Sign out" class="p-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-rose-600 dark:text-rose-400"><i class="fa-solid fa-right-from-bracket"></i></button>
             </div>
@@ -70,6 +73,15 @@
     </header>
 
     <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- BACKUP REMINDER -->
+        <div id="backupBanner" class="hidden bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-amber-900 dark:text-amber-100"><i class="fa-brands fa-google-drive mr-2"></i><span id="backupBannerText"></span></p>
+            <div class="flex gap-2">
+                <button onclick="backupNowToDrive()" class="btn bg-amber-600 text-white hover:bg-amber-700">ഇപ്പോൾ ബാക്കപ്പ്</button>
+                <button onclick="dismissBackupBanner()" class="btn border border-amber-300 dark:border-amber-700">പിന്നീട്</button>
+            </div>
+        </div>
 
         <!-- QUICK ADD -->
         <section class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
@@ -228,6 +240,30 @@
     </div>
 </div>
 
+<!-- ================= RESTORE ================= -->
+<div id="restoreModal" class="fixed inset-0 z-50 hidden overflow-y-auto">
+    <div class="flex items-center justify-center min-h-screen px-4 py-8">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeModal('restoreModal')"></div>
+        <div class="relative w-full max-w-lg p-6 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl space-y-5">
+            <div class="flex items-center justify-between"><h3 class="text-lg font-bold">Restore backup</h3><button onclick="closeModal('restoreModal')" class="p-2 text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button></div>
+            <div class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="lbl !mb-0">From Google Drive</span>
+                    <button onclick="loadDriveBackups()" class="btn border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"><i class="fa-solid fa-rotate mr-1"></i> Refresh</button>
+                </div>
+                <div id="driveBackupList" class="space-y-2 max-h-[40vh] overflow-y-auto"></div>
+            </div>
+            <div class="pt-4 border-t border-slate-200 dark:border-slate-700 space-y-3">
+                <span class="lbl">From this device</span>
+                <label class="btn inline-flex items-center cursor-pointer border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700">
+                    <i class="fa-solid fa-file-import mr-2"></i> Choose JSON backup file
+                    <input type="file" accept="application/json,.json" class="hidden" onchange="restoreFromLocalFile(this)">
+                </label>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- ================= CONFIRM ================= -->
 <div id="confirmModal" class="fixed inset-0 z-[55] hidden">
     <div class="flex items-center justify-center min-h-screen px-4">
@@ -315,6 +351,7 @@ function enterApp(user) {
     $('appShell').classList.remove('hidden');
     $('userEmail').textContent = user.email;
     startListeners();
+    checkBackupDue();
 }
 
 function leaveApp() {
@@ -732,6 +769,8 @@ function openConfirmDelete(id) {
     const a = assets.find(x => x.id === id);
     if (!a) return;
     $('confirmTitle').textContent = 'Delete Asset';
+    $('confirmActionBtn').textContent = 'Delete';
+    $('confirmActionBtn').className = 'btn bg-rose-600 text-white hover:bg-rose-700';
     $('confirmMessage').textContent = `Permanently remove "${a.assetTag} (${a.deviceName})"?`;
     pendingConfirm = () => {
         db.collection('assets').doc(id).delete();
@@ -782,10 +821,215 @@ function exportToExcel() {
     showToast(`Exported ${assets.length} assets to Excel`, 'success');
 }
 
+function buildBackupPayload() {
+    return { app: 'Inventory with Shabee', exportedAt: new Date().toISOString(), count: assets.length, categories, branches: getAllBranches(), assets };
+}
+
 function downloadJSONBackup() {
-    const payload = { app: 'Inventory with Shabee', exportedAt: new Date().toISOString(), count: assets.length, categories, branches: getAllBranches(), assets };
+    const payload = buildBackupPayload();
     download(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), `Inventory_Backup_${todayISO()}.json`);
     showToast('Backup downloaded', 'success');
+}
+
+// =====================================================================
+// GOOGLE DRIVE BACKUP & RESTORE
+// =====================================================================
+const GOOGLE_CLIENT_ID = 'PASTE_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const DRIVE_FOLDER_NAME = 'Inventory with Shabee Backups';
+const LAST_BACKUP_KEY = 'omniasset_last_backup';
+const BACKUP_EVERY_DAYS = 7;
+let tokenClient = null, driveToken = null, driveTokenExpiry = 0;
+let driveResolve = null, driveReject = null;
+let backupBannerHidden = false;
+
+const driveConfigured = () => !GOOGLE_CLIENT_ID.startsWith('PASTE');
+
+function ensureTokenClient() {
+    if (tokenClient) return;
+    tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: DRIVE_SCOPE,
+        callback: resp => {
+            if (resp.error) return driveReject && driveReject(new Error(resp.error));
+            driveToken = resp.access_token;
+            driveTokenExpiry = Date.now() + (resp.expires_in - 60) * 1000;
+            driveResolve && driveResolve(driveToken);
+        },
+        error_callback: err => driveReject && driveReject(new Error(err.type || 'Google sign-in was cancelled'))
+    });
+}
+
+function getDriveToken() {
+    return new Promise((resolve, reject) => {
+        if (!driveConfigured()) return reject(new Error('Google Client ID is not set yet.'));
+        if (driveToken && Date.now() < driveTokenExpiry) return resolve(driveToken);
+        if (!(window.google && google.accounts && google.accounts.oauth2)) return reject(new Error('Google library not loaded. Check internet.'));
+        driveResolve = resolve; driveReject = reject;
+        ensureTokenClient();
+        tokenClient.requestAccessToken({ prompt: '' });
+    });
+}
+
+async function driveFetch(url, opts = {}) {
+    const token = await getDriveToken();
+    const res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + token } });
+    if (!res.ok) throw new Error('Google Drive error ' + res.status);
+    return res;
+}
+
+async function getBackupFolderId() {
+    const q = encodeURIComponent(`name='${DRIVE_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+    const found = await (await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)`)).json();
+    if (found.files && found.files.length) return found.files[0].id;
+    const created = await (await driveFetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: DRIVE_FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' })
+    })).json();
+    return created.id;
+}
+
+async function uploadBackupToDrive() {
+    const folderId = await getBackupFolderId();
+    const name = `Inventory_Backup_${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+    const boundary = 'inventory_' + Date.now();
+    const meta = JSON.stringify({ name, parents: [folderId], mimeType: 'application/json' });
+    const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n` +
+                 `--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(buildBackupPayload())}\r\n--${boundary}--`;
+    await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name', {
+        method: 'POST',
+        headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+        body
+    });
+    localStorage.setItem(LAST_BACKUP_KEY, String(Date.now()));
+    checkBackupDue();
+    return name;
+}
+
+async function backupNowToDrive() {
+    try {
+        showToast('Uploading backup to Google Drive...', 'info');
+        const name = await uploadBackupToDrive();
+        showToast(`Backed up to Drive: ${name}`, 'success');
+    } catch (err) {
+        showToast('Drive backup failed: ' + err.message, 'error');
+    }
+}
+
+function dismissBackupBanner() {
+    backupBannerHidden = true;
+    checkBackupDue();
+}
+
+// Shows the reminder on app open when the last Drive backup is older than BACKUP_EVERY_DAYS
+function checkBackupDue() {
+    const banner = $('backupBanner');
+    if (!banner) return;
+    const last = Number(localStorage.getItem(LAST_BACKUP_KEY) || 0);
+    const days = last ? Math.floor((Date.now() - last) / 86400000) : null;
+    const due = driveConfigured() && !backupBannerHidden && (days === null || days >= BACKUP_EVERY_DAYS);
+    if (!due) return banner.classList.add('hidden');
+    $('backupBannerText').textContent = days === null
+        ? 'ഇതുവരെ Google Drive ബാക്കപ്പ് എടുത്തിട്ടില്ല.'
+        : `അവസാന ബാക്കപ്പ് ${days} ദിവസം മുമ്പായിരുന്നു. ഈ ആഴ്ചത്തെ ബാക്കപ്പ് എടുക്കുക.`;
+    banner.classList.remove('hidden');
+}
+
+function openRestoreModal() {
+    $('driveBackupList').innerHTML = '<p class="text-sm text-slate-500">Drive ബാക്കപ്പുകൾ കാണാൻ Refresh അമർത്തുക.</p>';
+    openModal('restoreModal');
+}
+
+async function loadDriveBackups() {
+    if (!driveConfigured()) return showToast('Google Drive is not set up yet (Client ID missing).', 'error');
+    $('driveBackupList').innerHTML = '<p class="text-sm text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Loading...</p>';
+    try {
+        const folderId = await getBackupFolderId();
+        const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`);
+        const data = await (await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=createdTime desc&pageSize=50&fields=files(id,name,createdTime,size)`)).json();
+        const files = data.files || [];
+        $('driveBackupList').innerHTML = files.length ? files.map(f => `
+            <div class="flex items-center justify-between gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-700">
+                <div class="min-w-0">
+                    <p class="text-sm font-medium truncate">${esc(f.name)}</p>
+                    <p class="text-xs text-slate-500">${new Date(f.createdTime).toLocaleString()} · ${Math.max(1, Math.round((f.size || 0) / 1024))} KB</p>
+                </div>
+                <button onclick="restoreFromDrive('${f.id}')" class="btn bg-brand-600 text-white hover:bg-brand-700 shrink-0">Restore</button>
+            </div>`).join('') : '<p class="text-sm text-slate-500">Drive-ൽ ഇതുവരെ ബാക്കപ്പ് ഇല്ല.</p>';
+    } catch (err) {
+        $('driveBackupList').innerHTML = `<p class="text-sm text-rose-600">${esc(err.message)}</p>`;
+    }
+}
+
+function askConfirm(title, message, actionLabel, onConfirm) {
+    $('confirmTitle').textContent = title;
+    $('confirmMessage').textContent = message;
+    $('confirmActionBtn').textContent = actionLabel;
+    $('confirmActionBtn').className = 'btn bg-brand-600 text-white hover:bg-brand-700';
+    pendingConfirm = onConfirm;
+    $('confirmActionBtn').onclick = () => { const fn = pendingConfirm; closeConfirm(); if (fn) fn(); };
+    openModal('confirmModal');
+}
+
+const RESTORE_WARNING = 'ബാക്കപ്പിലെ ഐറ്റങ്ങൾ ചേർക്കും. ഒരേ ID ഉള്ള ഐറ്റങ്ങൾ ബാക്കപ്പിലെ പതിപ്പ് കൊണ്ട് മാറും. ഇപ്പോഴുള്ള മറ്റ് ഐറ്റങ്ങൾ നീക്കം ചെയ്യില്ല. തുടരണോ?';
+
+function restoreFromDrive(fileId) {
+    askConfirm('Restore from Drive', RESTORE_WARNING, 'Restore', async () => {
+        try {
+            const payload = await (await driveFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`)).json();
+            const n = await restoreBackupPayload(payload);
+            closeModal('restoreModal');
+            showToast(`Restored ${n} assets`, 'success');
+        } catch (err) {
+            showToast('Restore failed: ' + err.message, 'error');
+        }
+    });
+}
+
+function restoreFromLocalFile(input) {
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+        let payload;
+        try { payload = JSON.parse(reader.result); }
+        catch { return showToast('This file is not a valid JSON backup.', 'error'); }
+        askConfirm('Restore from file', `"${file.name}". ${RESTORE_WARNING}`, 'Restore', async () => {
+            try {
+                const n = await restoreBackupPayload(payload);
+                closeModal('restoreModal');
+                showToast(`Restored ${n} assets`, 'success');
+            } catch (err) {
+                showToast('Restore failed: ' + err.message, 'error');
+            }
+        });
+    };
+    reader.readAsText(file);
+}
+
+async function restoreBackupPayload(payload) {
+    if (!payload || !Array.isArray(payload.assets)) throw new Error('This is not a valid backup file.');
+    const incoming = payload.assets.filter(a => a && a.id);
+
+    if (Array.isArray(payload.categories) && payload.categories.length) {
+        const extra = categories.filter(c => !payload.categories.some(p => p.name === c.name));
+        setCategoryList([...payload.categories, ...extra]);
+    }
+    const branchSet = new Set([...getAllBranches(), ...(payload.branches || []), ...incoming.map(a => a.branch).filter(Boolean)]);
+    setBranchList([...branchSet].sort());
+
+    const CHUNK = 400;  // Firestore allows max 500 writes per batch
+    for (let i = 0; i < incoming.length; i += CHUNK) {
+        const batch = db.batch();
+        incoming.slice(i, i + CHUNK).forEach(item => {
+            const { id, ...data } = item;
+            batch.set(db.collection('assets').doc(id), data);
+        });
+        await batch.commit();
+    }
+    return incoming.length;
 }
 
 function download(blob, filename) {
