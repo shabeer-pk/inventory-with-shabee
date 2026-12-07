@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inventory with Shabee</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+    tailwind.config = {
+        darkMode: 'class',
+        theme: { extend: {
+            fontFamily: { sans: ['Inter', 'sans-serif'] },
+            colors: { brand: { 50:'#eff6ff', 100:'#dbeafe', 500:'#3b82f6', 600:'#2563eb', 700:'#1d4ed8', 900:'#1e3a8a' } }
+        } }
+    };
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+    .inp { width:100%; padding:.55rem .8rem; font-size:.875rem; border-radius:.75rem; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; outline:none; }
+    .inp:focus { box-shadow: 0 0 0 2px #3b82f6; }
+    .dark .inp { border-color:#475569; background:#0f172a; color:#f1f5f9; }
+    .lbl { display:block; font-size:.72rem; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:#475569; margin-bottom:.35rem; }
+    .dark .lbl { color:#cbd5e1; }
+</style>
+<!-- Excel export -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<!-- Firebase (cloud sync + login) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col">
+
+<!-- ================= LOGIN SCREEN ================= -->
+<div id="loginScreen" class="hidden fixed inset-0 z-50 bg-slate-100 dark:bg-slate-900 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-6">
+        <div class="flex flex-col items-center mb-6">
+            <div class="w-14 h-14 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-md mb-3">
+                <i class="fa-solid fa-server text-2xl"></i>
+            </div>
+            <h1 class="text-xl font-bold">Inventory with Shabee</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Sign in to continue</p>
+        </div>
+        <div id="configWarn" class="hidden mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 text-xs">
+            Firebase is not configured yet. Paste your firebaseConfig into this file (see setup steps).
+        </div>
+        <form onsubmit="doLogin(event)" class="space-y-4">
+            <div>
+                <label class="lbl" for="loginEmail">Email</label>
+                <input id="loginEmail" type="email" required autocomplete="username" class="inp">
+            </div>
+            <div>
+                <label class="lbl" for="loginPassword">Password</label>
+                <input id="loginPassword" type="password" required autocomplete="current-password" class="inp">
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm transition">
+                Sign In
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- ================= APP SHELL ================= -->
+<div id="appShell" class="hidden flex flex-col flex-grow">
+
+    <!-- Header -->
+    <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16 gap-2">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-md shrink-0">
+                        <i class="fa-solid fa-server text-lg"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="text-lg font-bold leading-tight">Inventory with Shabee</h1>
+                        <p id="userEmail" class="text-xs text-slate-500 dark:text-slate-400 truncate"></p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="exportToExcel()" title="Export all assets to Excel (.xlsx)" class="inline-flex items-center gap-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 transition">
+                        <i class="fa-solid fa-file-excel text-emerald-600 dark:text-emerald-400"></i>
+                        <span class="hidden md:inline">Excel</span>
+                    </button>
+                    <button onclick="exportToCSV()" title="Export filtered view to CSV" class="inline-flex items-center gap-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 transition">
+                        <i class="fa-solid fa-file-csv text-emerald-600 dark:text-emerald-400"></i>
+                        <span class="hidden md:inline">CSV</span>
+                    </button>
+                    <button onclick="downloadJSONBackup()" title="Download JSON backup" class="inline-flex items-center gap-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 transition">
+                        <i class="fa-solid fa-download text-brand-600 dark:text-brand-400"></i>
+                        <span class="hidden md:inline">Backup</span>
+                    </button>
+                    <button onclick="toggleDarkMode()" aria-label="Toggle dark mode" class="p-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 transition">
+                        <i id="themeIcon" class="fa-solid fa-moon"></i>
+                    </button>
+                    <button onclick="logout()" title="Sign out" class="p-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-slate-600 transition">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Quick Add (tap an item to add it to the selected branch) -->
+        <section class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+                <div class="flex-1">
+                    <label class="lbl" for="activeBranch">Current branch</label>
+                    <select id="activeBranch" class="inp" onchange="setActiveBranch(this.value)"></select>
+                </div>
+                <button onclick="openBranchModal()" class="px-4 py-2.5 text-sm font-medium rounded-xl border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+                    <i class="fa-solid fa-plus mr-1"></i> New branch
+                </button>
+            </div>
+            <div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Quick add to <span id="quickBranchName" class="font-semibold text-slate-700 dark:text-slate-200">—</span> (tap an item):</p>
+                <div id="quickAddGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-3"></div>
+            </div>
+        </section>
+
+        <!-- Stats -->
+        <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Assets</span>
+                <div class="mt-2 flex items-baseline justify-between">
+                    <p id="statTotal" class="text-2xl font-bold">0</p>
+                    <span id="statBranchesCount" class="text-xs text-slate-500 dark:text-slate-400">0 branches</span>
+                </div>
+            </div>
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Active</span>
+                <div class="mt-2 flex items-baseline justify-between">
+                    <p id="statActive" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400">0</p>
+                    <span id="statActivePct" class="text-xs font-medium text-emerald-600 dark:text-emerald-400">0%</span>
+                </div>
+            </div>
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Under Repair</span>
+                <div class="mt-2"><p id="statRepair" class="text-2xl font-bold text-amber-600 dark:text-amber-400">0</p></div>
+            </div>
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Spare</span>
+                <div class="mt-2"><p id="statSpare" class="text-2xl font-bold text-indigo-600 dark:text-indigo-400">0</p></div>
+            </div>
+            <div class="col-span-2 sm:col-span-1 bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Value</span>
+                <div class="mt-2 flex items-baseline justify-between">
+                    <p id="statValue" class="text-2xl font-bold">$0</p>
+                    <span id="statWarrantyAlerts" class="text-xs font-medium text-rose-500">0 alerts</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Filters -->
+        <section class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+                <div class="lg:col-span-4 relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="text" id="searchInput" oninput="renderAll()" placeholder="Search tag, serial, model, staff..." class="inp pl-10">
+                </div>
+                <div class="lg:col-span-3">
+                    <select id="branchFilter" onchange="renderAll()" class="inp"><option value="ALL">All Branches</option></select>
+                </div>
+                <div class="lg:col-span-3">
+                    <select id="categoryFilter" onchange="renderAll()" class="inp">
+                        <option value="ALL">All Categories</option>
+                        <option>POS</option><option>Tablets/iPads</option><option>Kitchen/Receipt Printers</option>
+                        <option>Network/Routers</option><option>PCs/Laptops</option><option>Software/Licenses</option>
+                    </select>
+                </div>
+                <div class="lg:col-span-2">
+                    <select id="statusFilter" onchange="renderAll()" class="inp">
+                        <option value="ALL">All Statuses</option>
+                        <option>Active</option><option>Spare</option><option>Under Repair</option><option>Retired</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span>Showing <strong id="filteredCount" class="text-slate-800 dark:text-slate-200">0</strong> of <strong id="totalCountText" class="text-slate-800 dark:text-slate-200">0</strong></span>
+                    <span id="warrantyFilterPill" onclick="toggleWarrantyAlertFilter()" class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/50">
+                        <i class="fa-solid fa-triangle-exclamation"></i> Expiring / expired warranty
+                    </span>
+                </div>
+                <button onclick="resetFilters()" class="text-brand-600 dark:text-brand-400 hover:underline font-medium">Clear filters</button>
+            </div>
+        </section>
+
+        <!-- Asset list (cards work on phone and desktop) -->
+        <section>
+            <div id="assetList" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+            <div id="emptyState" class="hidden py-16 text-center">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-400 flex items-center justify-center mb-4">
+                    <i class="fa-solid fa-magnifying-glass text-2xl"></i>
+                </div>
+                <h3 class="font-semibold">No matching assets</h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Tap a quick-add item above to add hardware to a branch.</p>
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-xs text-slate-500 dark:text-slate-400 flex flex-col sm:flex-row justify-between gap-2">
+            <p>Inventory with Shabee</p>
+            <p><i class="fa-solid fa-cloud text-emerald-500 mr-1"></i> Synced live across your devices</p>
+        </div>
+    </footer>
+</div>
+
+<!-- ================= ASSET MODAL ================= -->
+<div id="assetModal" class="fixed inset-0 z-50 hidden overflow-y-auto">
+    <div class="flex items-center justify-center min-h-screen px-4 py-8">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeAssetModal()"></div>
+        <div class="relative w-full max-w-2xl p-6 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xl rounded-2xl">
+            <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-700">
+                <h3 id="modalTitle" class="text-lg font-bold">Add Asset</h3>
+                <button onclick="closeAssetModal()" class="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="assetForm" onsubmit="saveAsset(event)" class="mt-5 space-y-4">
+                <input type="hidden" id="assetId">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="lbl">Asset Tag *</label>
+                        <input type="text" id="assetTag" required class="inp font-mono">
+                    </div>
+                    <div>
+                        <label class="lbl">Device Name *</label>
+                        <input type="text" id="deviceName" required placeholder="e.g., Front Counter POS #1" class="inp">
+                    </div>
+                    <div>
+                        <label class="lbl">Category *</label>
+                        <select id="category" required class="inp">
+                            <option value="POS">POS Terminals</option>
+                            <option value="Tablets/iPads">Tablets / iPads</option>
+                            <option value="Kitchen/Receipt Printers">Kitchen / Receipt Printers</option>
+                            <option value="Network/Routers">Network / Routers</option>
+                            <option value="PCs/Laptops">PCs / Laptops</option>
+                            <option value="Software/Licenses">Software / Licenses</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Brand / Model</label>
+                        <input type="text" id="brandModel" placeholder="e.g., Epson TM-T88VI" class="inp">
+                    </div>
+                    <div>
+                        <label class="lbl">Serial Number</label>
+                        <input type="text" id="serialNumber" class="inp font-mono">
+                    </div>
+                    <div>
+                        <label class="lbl">Branch / Location *</label>
+                        <input type="text" id="branch" list="branchSuggestions" required class="inp">
+                        <datalist id="branchSuggestions"></datalist>
+                    </div>
+                    <div>
+                        <label class="lbl">Assigned To / Station</label>
+                        <input type="text" id="assignedTo" placeholder="e.g., Cashier 1" class="inp">
+                    </div>
+                    <div>
+                        <label class="lbl">Status *</label>
+                        <select id="status" required class="inp">
+                            <option>Active</option><option>Spare</option><option>Under Repair</option><option>Retired</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Purchase Date</label>
+                        <input type="date" id="purchaseDate" class="inp">
+                    </div>
+                    <div>
+                        <label class="lbl">Warranty Expiry</label>
+                        <input type="date" id="warrantyExpiry" class="inp">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="lbl">Value / Purchase Cost ($)</label>
+                        <input type="number" id="purchaseValue" min="0" step="0.01" class="inp">
+                    </div>
+                </div>
+                <div>
+                    <label class="lbl">Notes / IP / Specs</label>
+                    <textarea id="notes" rows="2" class="inp"></textarea>
+                </div>
+                <div class="flex justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-700">
+                    <button type="button" onclick="closeAssetModal()" class="px-4 py-2 text-sm font-medium rounded-xl border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ================= NEW BRANCH MODAL ================= -->
+<div id="branchModal" class="fixed inset-0 z-50 hidden">
+    <div class="flex items-center justify-center min-h-screen px-4">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeBranchModal()"></div>
+        <form onsubmit="saveNewBranch(event)" class="relative w-full max-w-sm p-6 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl space-y-4">
+            <h3 class="text-lg font-bold">New Branch</h3>
+            <input type="text" id="newBranchName" required placeholder="e.g., Mall of Arabia" class="inp">
+            <div class="flex justify-end gap-3">
+                <button type="button" onclick="closeBranchModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600">Cancel</button>
+                <button type="submit" class="px-5 py-2 text-sm font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white">Add</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ================= CONFIRM MODAL ================= -->
+<div id="confirmModal" class="fixed inset-0 z-50 hidden">
+    <div class="flex items-center justify-center min-h-screen px-4">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeConfirmModal()"></div>
+        <div class="relative w-full max-w-md p-6 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl">
+            <h3 id="confirmTitle" class="text-lg font-bold mb-2">Confirm</h3>
+            <p id="confirmMessage" class="text-sm text-slate-600 dark:text-slate-300 mb-6"></p>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-600">Cancel</button>
+                <button id="confirmActionBtn" class="px-4 py-2 text-sm font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white">Delete</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-5 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+<script>
+// =====================================================================
+// FIREBASE CONFIG — paste the values from Firebase console here
+// =====================================================================
+const firebaseConfig = {
+    apiKey: "AIzaSyBJ6q9EllVtDwVHoUH-7LjXK6qvSDkNy3o",
+    authDomain: "inventory-with-shabee.firebaseapp.com",
+    projectId: "inventory-with-shabee",
+    storageBucket: "inventory-with-shabee.firebasestorage.app",
+    messagingSenderId: "170585376429",
+    appId: "1:170585376429:web:e787e749306ffc2ecba824"
+};
+
+const CONFIG_OK = !firebaseConfig.apiKey.startsWith('PASTE');
+let auth = null, db = null;
+if (CONFIG_OK) {
+    firebase.initializeApp(firebaseConfig);
+    auth = firebase.auth();
+    db = firebase.firestore();
+    db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); // offline support
+}
+
+// =====================================================================
+// STATE & CONSTANTS
+// =====================================================================
+const THEME_KEY = 'omniasset_theme_v1';
+const BRANCH_KEY = 'omniasset_active_branch';
+let assets = [];
+let branchList = [];
+let filterWarrantyAlertsOnly = false;
+let pendingConfirm = null;
+let unsubAssets = null, unsubMeta = null;
+
+// One-tap presets shown in Quick Add
+const QUICK_ITEMS = [
+    { label: 'POS Terminal',    name: 'POS Terminal',   category: 'POS',                      prefix: 'POS', icon: 'fa-cash-register',          color: 'text-blue-600 dark:text-blue-400' },
+    { label: 'Printer',         name: 'Printer',        category: 'Kitchen/Receipt Printers', prefix: 'PRT', icon: 'fa-print',                  color: 'text-amber-600 dark:text-amber-400' },
+    { label: 'Tablet / iPad',   name: 'Tablet',         category: 'Tablets/iPads',            prefix: 'TAB', icon: 'fa-tablet-screen-button',   color: 'text-purple-600 dark:text-purple-400' },
+    { label: 'Router / Network',name: 'Network Device', category: 'Network/Routers',          prefix: 'NET', icon: 'fa-wifi',                   color: 'text-emerald-600 dark:text-emerald-400' },
+    { label: 'PC / Laptop',     name: 'PC / Laptop',    category: 'PCs/Laptops',              prefix: 'PC',  icon: 'fa-laptop',                 color: 'text-indigo-600 dark:text-indigo-400' },
+    { label: 'License',         name: 'License',        category: 'Software/Licenses',        prefix: 'LIC', icon: 'fa-key',                    color: 'text-rose-600 dark:text-rose-400' }
+];
+
+// =====================================================================
+// AUTH
+// =====================================================================
+document.addEventListener('DOMContentLoaded', () => {
+    initTheme();
+    if (!CONFIG_OK) {
+        document.getElementById('loginScreen').classList.remove('hidden');
+        document.getElementById('configWarn').classList.remove('hidden');
+        return;
+    }
+    auth.onAuthStateChanged(user => user ? enterApp(user) : leaveApp());
+});
+
+async function doLogin(e) {
+    e.preventDefault();
+    const email = document.getElementById('loginEmail').value.trim();
+    const pw = document.getElementById('loginPassword').value;
+    try {
+        await auth.signInWithEmailAndPassword(email, pw);
+    } catch (err) {
+        const wrong = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'];
+        showToast(wrong.includes(err.code) ? 'Email or password is incorrect.' : 'Sign-in failed: ' + err.message, 'error');
+    }
+}
+
+function logout() {
+    auth.signOut();
+}
+
+function enterApp(user) {
+    document.getElementById('loginScreen').classList.add('hidden');
+    document.getElementById('appShell').classList.remove('hidden');
+    document.getElementById('userEmail').textContent = user.email;
+    startListeners();
+}
+
+function leaveApp() {
+    if (unsubAssets) unsubAssets();
+    if (unsubMeta) unsubMeta();
+    unsubAssets = null;
+    unsubMeta = null;
+    assets = [];
+    document.getElementById('appShell').classList.add('hidden');
+    document.getElementById('loginScreen').classList.remove('hidden');
+    document.getElementById('loginPassword').value = '';
+}
+
+// =====================================================================
+// REALTIME SYNC (Firestore) — any change on phone shows on computer
+// =====================================================================
+function startListeners() {
+    if (unsubAssets) return; // already listening
+    unsubAssets = db.collection('assets').onSnapshot(snap => {
+        assets = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        assets.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        refreshBranchUI();
+        renderAll();
+    }, err => showToast('Sync error: ' + err.message, 'error'));
+
+    unsubMeta = db.collection('meta').doc('branches').onSnapshot(snap => {
+        branchList = (snap.exists && Array.isArray(snap.data().list)) ? snap.data().list : [];
+        refreshBranchUI();
+        renderAll();
+    }, err => showToast('Sync error: ' + err.message, 'error'));
+}
+
+function getAllBranches() {
+    const set = new Set([...branchList, ...assets.map(a => a.branch).filter(Boolean)]);
+    return [...set].sort();
+}
+
+function refreshBranchUI() {
+    const branches = getAllBranches();
+    const saved = localStorage.getItem(BRANCH_KEY);
+    const active = branches.includes(saved) ? saved : (branches[0] || '');
+
+    // Active branch dropdown (quick add target)
+    const activeSel = document.getElementById('activeBranch');
+    activeSel.innerHTML = branches.length
+        ? branches.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join('')
+        : '<option value="">No branch yet — add one</option>';
+    activeSel.value = active;
+    document.getElementById('quickBranchName').textContent = active || '—';
+
+    // Filter dropdown
+    const filterSel = document.getElementById('branchFilter');
+    const currentFilter = filterSel.value;
+    filterSel.innerHTML = '<option value="ALL">All Branches</option>' +
+        branches.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join('');
+    filterSel.value = branches.includes(currentFilter) ? currentFilter : 'ALL';
+
+    // Suggestions for the asset form
+    document.getElementById('branchSuggestions').innerHTML =
+        branches.map(b => `<option value="${esc(b)}">`).join('');
+
+    renderQuickAdd();
+}
+
+function setActiveBranch(name) {
+    localStorage.setItem(BRANCH_KEY, name);
+    document.getElementById('quickBranchName').textContent = name || '—';
+}
+
+// =====================================================================
+// BRANCHES
+// =====================================================================
+function openBranchModal() {
+    document.getElementById('newBranchName').value = '';
+    document.getElementById('branchModal').classList.remove('hidden');
+    setTimeout(() => document.getElementById('newBranchName').focus(), 50);
+}
+
+function closeBranchModal() {
+    document.getElementById('branchModal').classList.add('hidden');
+}
+
+function saveNewBranch(e) {
+    e.preventDefault();
+    const name = document.getElementById('newBranchName').value.trim();
+    if (!name) return;
+    db.collection('meta').doc('branches').set({
+        list: firebase.firestore.FieldValue.arrayUnion(name)
+    }, { merge: true });
+    setActiveBranch(name);
+    closeBranchModal();
+    showToast(`Branch "${name}" added`, 'success');
+}
+
+function ensureBranchSaved(name) {
+    if (!branchList.includes(name)) {
+        db.collection('meta').doc('branches').set({
+            list: firebase.firestore.FieldValue.arrayUnion(name)
+        }, { merge: true });
+    }
+}
+
+// =====================================================================
+// QUICK ADD — tap an item, it is added to the current branch instantly
+// =====================================================================
+function renderQuickAdd() {
+    document.getElementById('quickAddGrid').innerHTML = QUICK_ITEMS.map((it, i) => `
+        <button onclick="quickAdd(${i})" class="flex flex-col items-center justify-center gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 hover:bg-white dark:hover:bg-slate-700 hover:shadow-md active:scale-95 transition">
+            <i class="fa-solid ${it.icon} text-2xl ${it.color}"></i>
+            <span class="text-xs font-semibold text-center leading-tight">${it.label}</span>
+        </button>`).join('');
+}
+
+function branchCode(name) {
+    const letters = name.replace(/[^A-Za-z]/g, '').toUpperCase();
+    return letters.slice(0, 3) || 'BR';
+}
+
+function quickAdd(index) {
+    const branch = document.getElementById('activeBranch').value;
+    if (!branch) {
+        showToast('Add a branch first (New branch button).', 'error');
+        return;
+    }
+    const item = QUICK_ITEMS[index];
+    const sameKind = assets.filter(a => a.branch === branch && a.category === item.category).length;
+    let n = sameKind + 1, tag;
+    do {
+        tag = `${item.prefix}-${branchCode(branch)}-${String(n).padStart(3, '0')}`;
+        n++;
+    } while (assets.some(a => a.assetTag === tag));
+
+    const data = {
+        assetTag: tag,
+        deviceName: `${item.name} #${sameKind + 1}`,
+        category: item.category,
+        brandModel: '',
+        serialNumber: '',
+        branch,
+        assignedTo: 'Unassigned',
+        status: 'Active',
+        purchaseDate: todayISO(),
+        warrantyExpiry: '',
+        purchaseValue: 0,
+        notes: '',
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+    };
+
+    const ref = db.collection('assets').doc();
+    ref.set(data);          // works offline too; syncs when online
+    ensureBranchSaved(branch);
+    showToast(`Added ${tag} to ${branch}`, 'success');
+    openAssetModal({ id: ref.id, ...data }); // fill in brand / serial now
+}
+
+// =====================================================================
+// FILTERING & RENDER
+// =====================================================================
+function getFilteredAssets() {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const branch = document.getElementById('branchFilter').value;
+    const category = document.getElementById('categoryFilter').value;
+    const status = document.getElementById('statusFilter').value;
+
+    return assets.filter(a => {
+        const matchQ = !q || [a.assetTag, a.deviceName, a.brandModel, a.serialNumber, a.branch, a.assignedTo, a.notes]
+            .some(f => (f || '').toLowerCase().includes(q));
+        const matchW = !filterWarrantyAlertsOnly || getWarrantyStatus(a.warrantyExpiry).isAlert;
+        return (branch === 'ALL' || a.branch === branch) &&
+               (category === 'ALL' || a.category === category) &&
+               (status === 'ALL' || a.status === status) &&
+               matchQ && matchW;
+    });
+}
+
+function renderAll() {
+    const filtered = getFilteredAssets();
+    updateStats(filtered);
+
+    const list = document.getElementById('assetList');
+    const empty = document.getElementById('emptyState');
+    if (filtered.length === 0) {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+    } else {
+        empty.classList.add('hidden');
+        list.innerHTML = filtered.map(assetCard).join('');
+    }
+    document.getElementById('filteredCount').textContent = filtered.length;
+    document.getElementById('totalCountText').textContent = assets.length;
+}
+
+function updateStats() {
+    const sel = document.getElementById('branchFilter').value;
+    const scope = sel === 'ALL' ? assets : assets.filter(a => a.branch === sel);
+    const total = scope.length;
+    const active = scope.filter(a => a.status === 'Active').length;
+    const repair = scope.filter(a => a.status === 'Under Repair').length;
+    const spare = scope.filter(a => a.status === 'Spare').length;
+    const value = scope.reduce((s, a) => s + (parseFloat(a.purchaseValue) || 0), 0);
+    const alerts = scope.filter(a => a.status !== 'Retired' && getWarrantyStatus(a.warrantyExpiry).isAlert).length;
+    const branches = new Set(scope.map(a => a.branch)).size;
+
+    document.getElementById('statTotal').textContent = total;
+    document.getElementById('statBranchesCount').textContent = `${branches} ${branches === 1 ? 'branch' : 'branches'}`;
+    document.getElementById('statActive').textContent = active;
+    document.getElementById('statActivePct').textContent = total ? Math.round(active / total * 100) + '%' : '0%';
+    document.getElementById('statRepair').textContent = repair;
+    document.getElementById('statSpare').textContent = spare;
+    document.getElementById('statValue').textContent = '$' + value.toLocaleString('en-US', { maximumFractionDigits: 0 });
+    document.getElementById('statWarrantyAlerts').textContent = `${alerts} alert${alerts === 1 ? '' : 's'}`;
+}
+
+function statusClasses(s) {
+    return {
+        'Active': 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800',
+        'Spare': 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-900/30 dark:text-indigo-300 dark:border-indigo-800',
+        'Under Repair': 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800',
+        'Retired': 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-700 dark:text-slate-300 dark:border-slate-600'
+    }[s] || '';
+}
+
+function assetCard(a) {
+    const w = getWarrantyStatus(a.warrantyExpiry);
+    const cat = QUICK_ITEMS.find(i => i.category === a.category);
+    const icon = cat ? cat.icon : 'fa-microchip';
+    const color = cat ? cat.color : 'text-slate-500';
+    const val = a.purchaseValue ? '$' + Number(a.purchaseValue).toLocaleString() : '—';
+    return `
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-4 flex flex-col gap-3">
+        <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center shrink-0">
+                <i class="fa-solid ${icon} ${color}"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+                <span class="inline-block font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700">${esc(a.assetTag)}</span>
+                <div class="font-semibold leading-snug truncate">${esc(a.deviceName)}</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 truncate">${esc(a.brandModel) || 'No model yet'}</div>
+            </div>
+            <button onclick="openAssetModalById('${a.id}')" title="Edit" class="p-2 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-slate-700">
+                <i class="fa-solid fa-pen-to-square"></i>
+            </button>
+        </div>
+
+        <div class="text-xs space-y-1 text-slate-600 dark:text-slate-300">
+            <div><i class="fa-solid fa-store w-4 text-brand-500"></i>${esc(a.branch)} · <i class="fa-regular fa-user"></i> ${esc(a.assignedTo || 'Unassigned')}</div>
+            <div><i class="fa-solid fa-hashtag w-4 text-slate-400"></i><span class="font-mono">${esc(a.serialNumber) || '—'}</span> · ${val}</div>
+            <div><span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg ${w.badgeClass}">
+                ${w.icon ? `<i class="fa-solid ${w.icon}"></i>` : ''} ${w.label}</span></div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+            <select aria-label="Status" onchange="quickStatusChange('${a.id}', this.value)"
+                class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border outline-none ${statusClasses(a.status)}">
+                ${['Active', 'Spare', 'Under Repair', 'Retired'].map(s => `<option ${a.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+            </select>
+            <button onclick="openConfirmDelete('${a.id}')" title="Delete" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-700">
+                <i class="fa-solid fa-trash-can"></i>
+            </button>
+        </div>
+    </div>`;
+}
+
+function toggleWarrantyAlertFilter() {
+    filterWarrantyAlertsOnly = !filterWarrantyAlertsOnly;
+    document.getElementById('warrantyFilterPill').classList.toggle('ring-2', filterWarrantyAlertsOnly);
+    document.getElementById('warrantyFilterPill').classList.toggle('ring-rose-500', filterWarrantyAlertsOnly);
+    renderAll();
+}
+
+function resetFilters() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('branchFilter').value = 'ALL';
+    document.getElementById('categoryFilter').value = 'ALL';
+    document.getElementById('statusFilter').value = 'ALL';
+    filterWarrantyAlertsOnly = false;
+    document.getElementById('warrantyFilterPill').classList.remove('ring-2', 'ring-rose-500');
+    renderAll();
+}
+
+// =====================================================================
+// ADD / EDIT / STATUS / DELETE  (all write straight to the cloud)
+// =====================================================================
+function openAssetModalById(id) {
+    const a = assets.find(x => x.id === id);
+    if (a) openAssetModal(a);
+}
+
+function openAssetModal(asset = null) {
+    document.getElementById('assetForm').reset();
+    if (asset) {
+        document.getElementById('modalTitle').textContent = `Edit ${asset.assetTag}`;
+        document.getElementById('assetId').value = asset.id;
+        document.getElementById('assetTag').value = asset.assetTag || '';
+        document.getElementById('deviceName').value = asset.deviceName || '';
+        document.getElementById('category').value = asset.category || 'POS';
+        document.getElementById('brandModel').value = asset.brandModel || '';
+        document.getElementById('serialNumber').value = asset.serialNumber || '';
+        document.getElementById('branch').value = asset.branch || '';
+        document.getElementById('assignedTo').value = asset.assignedTo || '';
+        document.getElementById('status').value = asset.status || 'Active';
+        document.getElementById('purchaseDate').value = asset.purchaseDate || '';
+        document.getElementById('warrantyExpiry').value = asset.warrantyExpiry || '';
+        document.getElementById('purchaseValue').value = asset.purchaseValue || '';
+        document.getElementById('notes').value = asset.notes || '';
+    } else {
+        document.getElementById('modalTitle').textContent = 'Add Asset';
+        document.getElementById('assetId').value = '';
+        document.getElementById('branch').value = document.getElementById('activeBranch').value || '';
+        document.getElementById('purchaseDate').value = todayISO();
+    }
+    document.getElementById('assetModal').classList.remove('hidden');
+}
+
+function closeAssetModal() {
+    document.getElementById('assetModal').classList.add('hidden');
+}
+
+function saveAsset(e) {
+    e.preventDefault();
+    const id = document.getElementById('assetId').value;
+    const branch = document.getElementById('branch').value.trim();
+    const data = {
+        assetTag: document.getElementById('assetTag').value.trim(),
+        deviceName: document.getElementById('deviceName').value.trim(),
+        category: document.getElementById('category').value,
+        brandModel: document.getElementById('brandModel').value.trim(),
+        serialNumber: document.getElementById('serialNumber').value.trim(),
+        branch,
+        assignedTo: document.getElementById('assignedTo').value.trim() || 'Unassigned',
+        status: document.getElementById('status').value,
+        purchaseDate: document.getElementById('purchaseDate').value,
+        warrantyExpiry: document.getElementById('warrantyExpiry').value,
+        purchaseValue: parseFloat(document.getElementById('purchaseValue').value) || 0,
+        notes: document.getElementById('notes').value.trim(),
+        updatedAt: Date.now()
+    };
+    if (id) {
+        db.collection('assets').doc(id).set(data, { merge: true });
+        showToast(`Updated ${data.assetTag}`, 'success');
+    } else {
+        data.createdAt = Date.now();
+        db.collection('assets').doc().set(data);
+        showToast(`Added ${data.assetTag}`, 'success');
+    }
+    ensureBranchSaved(branch);
+    setActiveBranch(branch);
+    closeAssetModal();
+}
+
+function quickStatusChange(id, status) {
+    db.collection('assets').doc(id).set({ status, updatedAt: Date.now() }, { merge: true });
+    showToast('Status updated', 'info');
+}
+
+function openConfirmDelete(id) {
+    const a = assets.find(x => x.id === id);
+    if (!a) return;
+    document.getElementById('confirmTitle').textContent = 'Delete Asset';
+    document.getElementById('confirmMessage').textContent = `Permanently remove "${a.assetTag} (${a.deviceName})"?`;
+    document.getElementById('confirmActionBtn').textContent = 'Delete';
+    pendingConfirm = () => {
+        db.collection('assets').doc(id).delete();
+        showToast(`Deleted ${a.assetTag}`, 'success');
+    };
+    document.getElementById('confirmActionBtn').onclick = () => { if (pendingConfirm) pendingConfirm(); closeConfirmModal(); };
+    document.getElementById('confirmModal').classList.remove('hidden');
+}
+
+function closeConfirmModal() {
+    document.getElementById('confirmModal').classList.add('hidden');
+    pendingConfirm = null;
+}
+
+// =====================================================================
+// EXPORT (CSV, Excel .xlsx, JSON backup)
+// =====================================================================
+function exportToCSV() {
+    const rows = getFilteredAssets();
+    if (!rows.length) return showToast('Nothing to export in this view.', 'error');
+    const headers = ['Asset Tag','Device Name','Category','Brand/Model','Serial Number','Branch','Assigned To','Status','Purchase Date','Warranty Expiry','Value (USD)','Notes'];
+    const body = rows.map(a => [a.assetTag, a.deviceName, a.category, a.brandModel, a.serialNumber, a.branch, a.assignedTo, a.status, a.purchaseDate || '', a.warrantyExpiry || '', a.purchaseValue || 0, a.notes || '']
+        .map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+    const blob = new Blob(['﻿' + [headers.join(','), ...body].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    download(blob, `IT_Inventory_${todayISO()}.csv`);
+    showToast(`Exported ${rows.length} assets to CSV`, 'success');
+}
+
+function exportToExcel() {
+    if (!window.XLSX) return showToast('Excel library not loaded. Check internet.', 'error');
+    if (!assets.length) return showToast('No assets to export.', 'error');
+
+    const headers = ['Asset Tag','Device Name','Category','Brand / Model','Serial Number','Branch / Location','Assigned To','Status','Purchase Date','Warranty Expiry','Warranty Status','Value (USD)','Notes'];
+    const rows = assets.map(a => [
+        a.assetTag, a.deviceName, a.category, a.brandModel, a.serialNumber, a.branch,
+        a.assignedTo || 'Unassigned', a.status, a.purchaseDate || '', a.warrantyExpiry || '',
+        getWarrantyStatus(a.warrantyExpiry).label, Number(a.purchaseValue) || 0, a.notes || ''
+    ]);
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    ws['!cols'] = [14,32,24,30,18,24,24,14,14,16,24,14,50].map(w => ({ wch: w }));
+    ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: headers.length - 1 } }) };
+    for (let r = 1; r <= rows.length; r++) {
+        const cell = ws[XLSX.utils.encode_cell({ r, c: 11 })];
+        if (cell) cell.z = '"$"#,##0.00';
+    }
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Inventory');
+    XLSX.writeFile(wb, `IT_Inventory_${todayISO()}.xlsx`);
+    showToast(`Exported ${assets.length} assets to Excel`, 'success');
+}
+
+function downloadJSONBackup() {
+    const payload = { app: 'Inventory with Shabee', exportedAt: new Date().toISOString(), count: assets.length, assets };
+    download(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), `Inventory_with_Shabee_Backup_${todayISO()}.json`);
+    showToast('Backup downloaded', 'success');
+}
+
+function download(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+}
+
+// =====================================================================
+// THEME
+// =====================================================================
+function initTheme() {
+    const saved = localStorage.getItem(THEME_KEY);
+    const dark = saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    applyTheme(dark);
+}
+
+function toggleDarkMode() {
+    const isDark = !document.documentElement.classList.contains('dark');
+    localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+    applyTheme(isDark);
+}
+
+function applyTheme(dark) {
+    document.documentElement.classList.toggle('dark', dark);
+    document.getElementById('themeIcon').className = dark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon';
+}
+
+// =====================================================================
+// WARRANTY & UTILITIES
+// =====================================================================
+function getWarrantyStatus(expiry) {
+    if (!expiry) return { state: 'none', label: 'No warranty info', badgeClass: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300', isAlert: false };
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const exp = new Date(expiry + 'T00:00:00');
+    const days = Math.ceil((exp - today) / 86400000);
+    if (days < 0) return { label: `Expired (${expiry})`, badgeClass: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300', icon: 'fa-circle-exclamation', isAlert: true };
+    if (days <= 45) return { label: `Expires in ${days}d`, badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300', icon: 'fa-clock', isAlert: true };
+    return { label: `Valid until ${expiry}`, badgeClass: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300', icon: 'fa-shield-halved', isAlert: false };
+}
+
+function todayISO() {
+    return new Date().toISOString().split('T')[0];
+}
+
+function esc(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+}
+
+function showToast(message, type = 'info') {
+    const styles = { success: 'bg-emerald-600', error: 'bg-rose-600', info: 'bg-slate-800 dark:bg-slate-700' };
+    const icons = { success: 'fa-circle-check', error: 'fa-circle-exclamation', info: 'fa-circle-info' };
+    const t = document.createElement('div');
+    t.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white transition-all duration-300 opacity-0 translate-y-2 ${styles[type] || styles.info}`;
+    t.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${esc(message)}</span>`;
+    document.getElementById('toastContainer').appendChild(t);
+    requestAnimationFrame(() => t.classList.remove('opacity-0', 'translate-y-2'));
+    setTimeout(() => { t.classList.add('opacity-0', 'translate-y-2'); setTimeout(() => t.remove(), 300); }, 3200);
+}
+</script>
+</body>
+</html>
