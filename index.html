@@ -78,8 +78,8 @@
         <div id="backupBanner" class="hidden bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
             <p class="text-sm text-amber-900 dark:text-amber-100"><i class="fa-brands fa-google-drive mr-2"></i><span id="backupBannerText"></span></p>
             <div class="flex gap-2">
-                <button onclick="backupNowToDrive()" class="btn bg-amber-600 text-white hover:bg-amber-700">ഇപ്പോൾ ബാക്കപ്പ്</button>
-                <button onclick="dismissBackupBanner()" class="btn border border-amber-300 dark:border-amber-700">പിന്നീട്</button>
+                <button onclick="backupNowToDrive()" class="btn bg-amber-600 text-white hover:bg-amber-700">Back up now</button>
+                <button onclick="dismissBackupBanner()" class="btn border border-amber-300 dark:border-amber-700">Later</button>
             </div>
         </div>
 
@@ -931,13 +931,13 @@ function checkBackupDue() {
     const due = driveConfigured() && !backupBannerHidden && (days === null || days >= BACKUP_EVERY_DAYS);
     if (!due) return banner.classList.add('hidden');
     $('backupBannerText').textContent = days === null
-        ? 'ഇതുവരെ Google Drive ബാക്കപ്പ് എടുത്തിട്ടില്ല.'
-        : `അവസാന ബാക്കപ്പ് ${days} ദിവസം മുമ്പായിരുന്നു. ഈ ആഴ്ചത്തെ ബാക്കപ്പ് എടുക്കുക.`;
+        ? 'No Google Drive backup has been made yet.'
+        : `Last backup was ${days} day(s) ago. Please back up this week.`;
     banner.classList.remove('hidden');
 }
 
 function openRestoreModal() {
-    $('driveBackupList').innerHTML = '<p class="text-sm text-slate-500">Drive ബാക്കപ്പുകൾ കാണാൻ Refresh അമർത്തുക.</p>';
+    $('driveBackupList').innerHTML = '<p class="text-sm text-slate-500">Press Refresh to load Drive backups.</p>';
     openModal('restoreModal');
 }
 
@@ -956,7 +956,7 @@ async function loadDriveBackups() {
                     <p class="text-xs text-slate-500">${new Date(f.createdTime).toLocaleString()} · ${Math.max(1, Math.round((f.size || 0) / 1024))} KB</p>
                 </div>
                 <button onclick="restoreFromDrive('${f.id}')" class="btn bg-brand-600 text-white hover:bg-brand-700 shrink-0">Restore</button>
-            </div>`).join('') : '<p class="text-sm text-slate-500">Drive-ൽ ഇതുവരെ ബാക്കപ്പ് ഇല്ല.</p>';
+            </div>`).join('') : '<p class="text-sm text-slate-500">No backups in Drive yet.</p>';
     } catch (err) {
         $('driveBackupList').innerHTML = `<p class="text-sm text-rose-600">${esc(err.message)}</p>`;
     }
