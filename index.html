@@ -52,15 +52,15 @@
 <div id="appShell" class="hidden flex flex-col flex-grow">
 
     <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-16 gap-2">
-            <div class="flex items-center gap-3 min-w-0">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex flex-wrap justify-between items-center py-3 gap-x-2 gap-y-3">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
                 <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-md shrink-0"><i class="fa-solid fa-server"></i></div>
                 <div class="min-w-0">
                     <div class="flex items-center gap-2"><h1 id="appTitle" class="text-lg font-bold leading-tight">Inventory with Shabee</h1><button onclick="openSettings()" title="Edit app name" class="p-1 text-slate-400 hover:text-brand-600"><i class="fa-solid fa-pen text-xs"></i></button></div>
                     <p id="userEmail" class="text-xs text-slate-500 dark:text-slate-400 truncate"></p>
                 </div>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                 <button onclick="exportToExcel()" title="Excel (.xlsx)" class="btn border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600"><i class="fa-solid fa-file-excel text-emerald-600 dark:text-emerald-400"></i> <span class="hidden md:inline">Excel</span></button>
                 <button onclick="exportToCSV()" title="CSV" class="btn border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600"><i class="fa-solid fa-file-csv text-emerald-600 dark:text-emerald-400"></i> <span class="hidden md:inline">CSV</span></button>
                 <button onclick="downloadJSONBackup()" title="Download JSON backup" class="btn border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600"><i class="fa-solid fa-download text-brand-600 dark:text-brand-400"></i> <span class="hidden md:inline">Backup</span></button>
