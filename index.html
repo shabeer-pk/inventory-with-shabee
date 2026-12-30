@@ -420,6 +420,7 @@ let unsubs = [];
 // =====================================================================
 document.addEventListener('DOMContentLoaded', () => {
     initTheme();
+    document.querySelectorAll('#appVersionFooter,#appVersionHeader,#loginVersion').forEach(el => el.textContent = APP_VERSION);
     if (!CONFIG_OK) { $('loginScreen').classList.remove('hidden'); return; }
     auth.onAuthStateChanged(user => user ? enterApp(user) : leaveApp());
 });
