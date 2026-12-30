@@ -98,6 +98,14 @@
                     <button onclick="openCategoryManager()" class="text-xs text-brand-600 dark:text-brand-400 font-semibold hover:underline"><i class="fa-solid fa-sliders mr-1"></i>Manage categories</button>
                 </div>
                 <div id="quickAddGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-3"></div>
+                <div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-700 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Sets: one tap adds a whole bundle to the current branch</p>
+                        <button onclick="openSetsManager()" class="text-xs text-brand-600 dark:text-brand-400 font-semibold hover:underline"><i class="fa-solid fa-boxes-stacked mr-1"></i>Manage sets</button>
+                    </div>
+                    <div id="setTiles" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+                    <div id="branchSetList"></div>
+                </div>
             </div>
         </section>
 
@@ -214,6 +222,24 @@
             <div class="pt-4 border-t border-slate-200 dark:border-slate-700">
                 <label class="lbl">Add new branch</label>
                 <div class="flex gap-2"><input id="newBranchName" class="inp" placeholder="e.g., Mall of Arabia"><button onclick="addBranch()" class="btn bg-brand-600 text-white hover:bg-brand-700">Add</button></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= SETS MANAGER ================= -->
+<div id="setsModal" class="fixed inset-0 z-50 hidden overflow-y-auto">
+    <div class="flex items-center justify-center min-h-screen px-4 py-8">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeModal('setsModal')"></div>
+        <div class="relative w-full max-w-lg p-6 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl space-y-4">
+            <div class="flex items-center justify-between"><h3 class="text-lg font-bold">Sets</h3><button onclick="closeModal('setsModal')" class="p-2 text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button></div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">A set is a bundle of items. Adding it to a branch creates all its items at once. Removing it from a branch deletes those items.</p>
+            <div id="setRows" class="space-y-2 max-h-[35vh] overflow-y-auto"></div>
+            <div class="pt-4 border-t border-slate-200 dark:border-slate-700 space-y-3">
+                <label class="lbl">New set</label>
+                <input id="newSetName" class="inp" placeholder="e.g., POS Station">
+                <div id="newSetCats" class="grid grid-cols-2 gap-2 text-sm"></div>
+                <button onclick="addSet()" class="btn w-full bg-brand-600 text-white hover:bg-brand-700">Save set</button>
             </div>
         </div>
     </div>
@@ -342,6 +368,7 @@ const ICONS = ['fa-cash-register','fa-print','fa-tablet-screen-button','fa-wifi'
 let assets = [], branchList = [], categories = [];
 let filterWarrantyAlertsOnly = false;
 let pendingConfirm = null;
+let setList = [];
 let unsubs = [];
 
 // =====================================================================
@@ -401,6 +428,11 @@ function startListeners() {
 
     unsubs.push(db.collection('meta').doc('settings').onSnapshot(snap => {
         applyAppName(snap.exists ? snap.data().appName : DEFAULT_APP_NAME);
+    }, onSyncError));
+
+    unsubs.push(db.collection('meta').doc('sets').onSnapshot(snap => {
+        setList = (snap.exists && Array.isArray(snap.data().list)) ? snap.data().list : [];
+        renderSets();
     }, onSyncError));
 
     unsubs.push(db.collection('meta').doc('categories').onSnapshot(snap => {
@@ -485,6 +517,7 @@ function refreshAll() {
 
     renderList();
     updateStats();
+    renderSets();
 }
 
 function setActiveBranch(name) {
@@ -602,6 +635,140 @@ function deleteCategory(i) {
 // =====================================================================
 // QUICK ADD (tap a category tile)
 // =====================================================================
+// =====================================================================
+// SETS (bundles of items added to a branch in one tap)
+// =====================================================================
+function setSetList(list) { db.collection('meta').doc('sets').set({ list }); }
+
+function renderSets() {
+    renderSetTiles();
+    renderBranchSets();
+    renderSetRows();
+    renderNewSetCats();
+}
+
+function renderSetTiles() {
+    const box = $('setTiles'); if (!box) return;
+    box.innerHTML = setList.length
+        ? setList.map((s, i) => `
+            <button onclick="addSetToBranch(${i})" class="p-3 rounded-xl border border-slate-200 dark:border-slate-600 hover:border-brand-400 text-left">
+                <div class="text-sm font-semibold"><i class="fa-solid fa-boxes-stacked text-brand-600 mr-1"></i>${esc(s.name)}</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400">${s.items.length} items</div>
+            </button>`).join('')
+        : '<p class="text-xs text-slate-500 dark:text-slate-400 col-span-full">No sets yet. Click "Manage sets" to create one.</p>';
+}
+
+function renderBranchSets() {
+    const box = $('branchSetList'); if (!box) return;
+    const branch = $('activeBranch') ? $('activeBranch').value : '';
+    const groups = {};
+    assets.filter(a => a.branch === branch && a.setId).forEach(a => {
+        if (!groups[a.setId]) groups[a.setId] = { id: a.setId, name: a.setName || 'Set', count: 0 };
+        groups[a.setId].count++;
+    });
+    const list = Object.values(groups);
+    box.innerHTML = list.length
+        ? `<p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Sets at this branch:</p>
+           <div class="flex flex-wrap gap-2">${list.map(g => `
+                <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-700 text-sm">
+                    ${esc(g.name)} · ${g.count}
+                    <button onclick="removeSet('${g.id}')" title="Remove this set" class="text-rose-600 hover:text-rose-700"><i class="fa-solid fa-xmark"></i></button>
+                </span>`).join('')}</div>`
+        : '';
+}
+
+function renderSetRows() {
+    const box = $('setRows'); if (!box) return;
+    box.innerHTML = setList.length
+        ? setList.map((s, i) => `
+            <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                <div class="min-w-0">
+                    <p class="font-semibold text-sm truncate">${esc(s.name)}</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 truncate">${s.items.map(esc).join(', ')}</p>
+                </div>
+                <button onclick="deleteSet(${i})" title="Delete set" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-700"><i class="fa-solid fa-trash-can"></i></button>
+            </div>`).join('')
+        : '<p class="text-sm text-slate-500 dark:text-slate-400">No sets yet.</p>';
+}
+
+function renderNewSetCats() {
+    const box = $('newSetCats'); if (!box) return;
+    box.innerHTML = categories.map(c => `
+        <label class="flex items-center gap-2"><input type="checkbox" class="newSetCat accent-brand-600" value="${esc(c.name)}"> ${esc(c.name)}</label>`).join('');
+}
+
+function openSetsManager() { renderSetRows(); renderNewSetCats(); openModal('setsModal'); }
+
+function addSet() {
+    const name = $('newSetName').value.trim();
+    const items = [...document.querySelectorAll('.newSetCat:checked')].map(x => x.value);
+    if (!name) return showToast('Enter a set name.', 'error');
+    if (!items.length) return showToast('Pick at least one category.', 'error');
+    setSetList([...setList, { name, items }]);
+    $('newSetName').value = '';
+    document.querySelectorAll('.newSetCat').forEach(x => x.checked = false);
+    showToast(`Set "${name}" saved`, 'success');
+}
+
+function deleteSet(i) {
+    const s = setList[i]; if (!s) return;
+    askConfirm('Delete Set', `Delete the set "${s.name}"? Items already added from it are not deleted.`, 'Delete', () => {
+        setSetList(setList.filter((_, k) => k !== i));
+        showToast('Set deleted', 'success');
+    });
+}
+
+function addSetToBranch(i) {
+    const branch = $('activeBranch').value;
+    if (!branch) return showToast('Add a branch first (Branches button).', 'error');
+    const set = setList[i]; if (!set) return;
+
+    const setId = 'S' + Date.now().toString(36);
+    const batch = db.batch();
+    const local = assets.slice();
+    let added = 0;
+
+    set.items.forEach(catName => {
+        const cat = categories.find(c => c.name === catName);
+        if (!cat) return;
+        const same = local.filter(a => a.branch === branch && a.category === cat.name).length;
+        let n = same + 1, tag;
+        do {
+            tag = `${cat.prefix}-${branchCode(branch)}-${String(n).padStart(3, '0')}`;
+            n++;
+        } while (local.some(a => a.assetTag === tag));
+
+        const data = {
+            assetTag: tag, deviceName: `${cat.name} #${same + 1}`, category: cat.name,
+            brandModel: '', serialNumber: '', branch, assignedTo: 'Unassigned', status: 'Active',
+            purchaseDate: todayISO(), warrantyExpiry: '', purchaseValue: 0, notes: '',
+            setId, setName: set.name,
+            createdAt: Date.now(), updatedAt: Date.now()
+        };
+        batch.set(db.collection('assets').doc(), data);
+        local.push(data);
+        added++;
+    });
+
+    if (!added) return showToast('This set has no valid categories.', 'error');
+    ensureBranch(branch);
+    batch.commit().then(() => showToast(`Added ${added} items from "${set.name}"`, 'success'))
+                  .catch(onSyncError);
+}
+
+function removeSet(setId) {
+    const branch = $('activeBranch').value;
+    const items = assets.filter(a => a.setId === setId && a.branch === branch);
+    if (!items.length) return;
+    const name = items[0].setName || 'Set';
+    askConfirm('Remove Set', `Remove "${name}" (${items.length} items) from ${branch}? This cannot be undone.`, 'Remove', () => {
+        const batch = db.batch();
+        items.forEach(a => batch.delete(db.collection('assets').doc(a.id)));
+        batch.commit().then(() => showToast(`Removed ${items.length} items`, 'success'))
+                      .catch(onSyncError);
+    });
+}
+
 function branchCode(name) {
     return name.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3) || 'BR';
 }
@@ -872,7 +1039,7 @@ function exportToExcel() {
 }
 
 function buildBackupPayload() {
-    return { app: 'Inventory with Shabee', exportedAt: new Date().toISOString(), count: assets.length, categories, branches: getAllBranches(), assets };
+    return { app: 'Inventory with Shabee', exportedAt: new Date().toISOString(), count: assets.length, categories, sets: setList, branches: getAllBranches(), assets };
 }
 
 function downloadJSONBackup() {
@@ -1066,6 +1233,10 @@ async function restoreBackupPayload(payload) {
     if (Array.isArray(payload.categories) && payload.categories.length) {
         const extra = categories.filter(c => !payload.categories.some(p => p.name === c.name));
         setCategoryList([...payload.categories, ...extra]);
+    }
+    if (Array.isArray(payload.sets) && payload.sets.length) {
+        const extraSets = setList.filter(s => !payload.sets.some(p => p.name === s.name));
+        setSetList([...payload.sets, ...extraSets]);
     }
     const branchSet = new Set([...getAllBranches(), ...(payload.branches || []), ...incoming.map(a => a.branch).filter(Boolean)]);
     setBranchList([...branchSet].sort());
