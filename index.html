@@ -51,23 +51,23 @@
 <!-- ================= APP ================= -->
 <div id="appShell" class="hidden flex flex-col flex-grow">
 
-    <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30 shadow-sm">
+    <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-lg">
         <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex flex-wrap justify-between items-center py-3 gap-x-2 gap-y-3">
             <div class="flex items-center gap-3 min-w-0">
                 <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-md shrink-0"><i class="fa-solid fa-server"></i></div>
                 <div class="min-w-0">
-                    <div class="flex items-center gap-2"><h1 id="appTitle" class="text-lg font-bold leading-tight">Inventory with Shabee</h1><button onclick="openSettings()" title="Edit app name" class="p-1 text-slate-400 hover:text-brand-600"><i class="fa-solid fa-pen text-xs"></i></button></div>
-                    <p id="userEmail" class="text-xs text-slate-500 dark:text-slate-400 truncate"></p>
+                    <div class="flex items-center gap-2"><h1 id="appTitle" class="text-lg font-bold leading-tight">Inventory with Shabee</h1><button onclick="openSettings()" title="Edit app name" class="p-1 text-slate-400 hover:text-white"><i class="fa-solid fa-pen text-xs"></i></button></div>
+                    <p id="userEmail" class="text-xs text-slate-400 truncate"></p>
                 </div>
             </div>
             <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                <button onclick="exportToExcel()" title="Excel (.xlsx)" class="btn border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600"><i class="fa-solid fa-file-excel text-emerald-600 dark:text-emerald-400"></i> <span class="hidden md:inline">Excel</span></button>
-                <button onclick="exportToCSV()" title="CSV" class="btn border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600"><i class="fa-solid fa-file-csv text-emerald-600 dark:text-emerald-400"></i> <span class="hidden md:inline">CSV</span></button>
-                <button onclick="downloadJSONBackup()" title="Download JSON backup" class="btn border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600"><i class="fa-solid fa-download text-brand-600 dark:text-brand-400"></i> <span class="hidden md:inline">Backup</span></button>
-                <button onclick="backupNowToDrive()" title="Backup to Google Drive" class="btn border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600"><i class="fa-brands fa-google-drive text-sky-600 dark:text-sky-400"></i> <span class="hidden md:inline">Drive</span></button>
-                <button onclick="openRestoreModal()" title="Restore backup" class="btn border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600"><i class="fa-solid fa-clock-rotate-left text-amber-600 dark:text-amber-400"></i> <span class="hidden md:inline">Restore</span></button>
-                <button onclick="toggleDarkMode()" aria-label="Dark mode" class="p-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700"><i id="themeIcon" class="fa-solid fa-moon"></i></button>
-                <button onclick="logout()" title="Sign out" class="p-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-rose-600 dark:text-rose-400"><i class="fa-solid fa-right-from-bracket"></i></button>
+                <button onclick="exportToExcel()" title="Excel (.xlsx)" class="btn border border-slate-700 bg-slate-800 hover:bg-slate-700 text-white"><i class="fa-solid fa-file-excel text-emerald-600 dark:text-emerald-400"></i> <span class="hidden md:inline">Excel</span></button>
+                <button onclick="exportToCSV()" title="CSV" class="btn border border-slate-700 bg-slate-800 hover:bg-slate-700 text-white"><i class="fa-solid fa-file-csv text-emerald-600 dark:text-emerald-400"></i> <span class="hidden md:inline">CSV</span></button>
+                <button onclick="downloadJSONBackup()" title="Download JSON backup" class="btn border border-slate-700 bg-slate-800 hover:bg-slate-700 text-white"><i class="fa-solid fa-download text-brand-600 dark:text-brand-400"></i> <span class="hidden md:inline">Backup</span></button>
+                <button onclick="backupNowToDrive()" title="Backup to Google Drive" class="btn border border-slate-700 bg-slate-800 hover:bg-slate-700 text-white"><i class="fa-brands fa-google-drive text-sky-600 dark:text-sky-400"></i> <span class="hidden md:inline">Drive</span></button>
+                <button onclick="openRestoreModal()" title="Restore backup" class="btn border border-slate-700 bg-slate-800 hover:bg-slate-700 text-white"><i class="fa-solid fa-clock-rotate-left text-amber-600 dark:text-amber-400"></i> <span class="hidden md:inline">Restore</span></button>
+                <button onclick="toggleDarkMode()" aria-label="Dark mode" class="p-2.5 rounded-lg border border-slate-700 bg-slate-800 text-white"><i id="themeIcon" class="fa-solid fa-moon"></i></button>
+                <button onclick="logout()" title="Sign out" class="p-2.5 rounded-lg border border-slate-700 bg-slate-800 text-white text-rose-600 dark:text-rose-400"><i class="fa-solid fa-right-from-bracket"></i></button>
             </div>
         </div>
     </header>
@@ -83,29 +83,39 @@
             </div>
         </div>
 
-        <!-- QUICK ADD -->
-        <section class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-end gap-3">
-                <div class="flex-1">
-                    <label class="lbl" for="activeBranch">Current branch</label>
-                    <select id="activeBranch" class="inp" onchange="setActiveBranch(this.value)"></select>
+        <!-- BRANCH PANEL -->
+        <section class="space-y-4">
+            <div class="flex items-center justify-between gap-3">
+                <div id="branchPills" class="flex gap-2 overflow-x-auto pb-1 min-w-0"></div>
+                <div class="flex gap-2 shrink-0">
+                    <button onclick="openBranchManager()" class="btn bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"><i class="fa-solid fa-store mr-1"></i><span class="hidden sm:inline">Branches</span></button>
+                    <button onclick="openCategoryManager()" class="btn bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"><i class="fa-solid fa-sliders mr-1"></i><span class="hidden sm:inline">Categories</span></button>
                 </div>
-                <button onclick="openBranchManager()" class="btn border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"><i class="fa-solid fa-store mr-1"></i> Branches</button>
             </div>
-            <div>
-                <div class="flex items-center justify-between mb-2">
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Tap an item to add it to <span id="quickBranchName" class="font-semibold text-slate-700 dark:text-slate-200">—</span>:</p>
-                    <button onclick="openCategoryManager()" class="text-xs text-brand-600 dark:text-brand-400 font-semibold hover:underline"><i class="fa-solid fa-sliders mr-1"></i>Manage categories</button>
-                </div>
-                <div id="quickAddGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-3"></div>
-                <div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-700 space-y-3">
-                    <div class="flex items-center justify-between">
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Sets: one tap adds a whole bundle to the current branch</p>
-                        <button onclick="openSetsManager()" class="text-xs text-brand-600 dark:text-brand-400 font-semibold hover:underline"><i class="fa-solid fa-boxes-stacked mr-1"></i>Manage sets</button>
+            <select id="activeBranch" class="hidden" onchange="setActiveBranch(this.value); refreshAll();"></select>
+
+            <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-5">
+                <div class="flex items-start justify-between gap-3 mb-4">
+                    <div class="min-w-0">
+                        <p class="text-[11px] uppercase tracking-widest text-slate-500 dark:text-slate-400">Branch</p>
+                        <h2 id="panelBranchName" class="text-xl font-bold truncate">—</h2>
                     </div>
-                    <div id="setTiles" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
-                    <div id="branchSetList"></div>
+                    <div class="text-right shrink-0">
+                        <p class="text-[11px] uppercase tracking-widest text-slate-500 dark:text-slate-400">Status</p>
+                        <p id="panelSummary" class="text-sm font-bold text-slate-700 dark:text-slate-200">—</p>
+                    </div>
                 </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Tap a card to add or remove items. Set the expected count to see what is missing.</p>
+                <div id="quickAddGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <p class="text-sm font-semibold">Sets</p>
+                    <button onclick="openSetsManager()" class="text-xs text-brand-600 dark:text-brand-400 font-semibold hover:underline"><i class="fa-solid fa-boxes-stacked mr-1"></i>Manage sets</button>
+                </div>
+                <div id="setTiles" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+                <div id="branchSetList"></div>
             </div>
         </section>
 
@@ -234,6 +244,10 @@
         <div class="relative w-full max-w-sm p-6 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl space-y-5">
             <div class="flex items-center justify-between"><h3 id="countTitle" class="text-lg font-bold">Category</h3><button onclick="closeModal('countModal')" class="p-2 text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button></div>
             <div><label class="lbl" for="countBranch">Branch</label><select id="countBranch" class="inp" onchange="$('countQty').value=1; renderCountInfo();"></select></div>
+            <div class="flex items-end gap-2">
+                <div class="flex-1"><label class="lbl" for="countTarget">Expected at this branch</label><input id="countTarget" type="number" min="0" class="inp" placeholder="e.g., 3"></div>
+                <button onclick="saveTargetFromModal()" class="btn border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700">Save</button>
+            </div>
             <div class="text-center">
                 <p class="text-xs text-slate-500 dark:text-slate-400">Currently at <span id="countBranchLabel" class="font-semibold text-slate-700 dark:text-slate-200"></span></p>
                 <p id="countNow" class="text-5xl font-bold mt-1">0</p>
@@ -397,6 +411,7 @@ let assets = [], branchList = [], categories = [];
 let filterWarrantyAlertsOnly = false;
 let pendingConfirm = null;
 let setList = [];
+let targetsMap = {};
 let unsubs = [];
 
 // =====================================================================
@@ -456,6 +471,11 @@ function startListeners() {
 
     unsubs.push(db.collection('meta').doc('settings').onSnapshot(snap => {
         applyAppName(snap.exists ? snap.data().appName : DEFAULT_APP_NAME);
+    }, onSyncError));
+
+    unsubs.push(db.collection('meta').doc('targets').onSnapshot(snap => {
+        targetsMap = (snap.exists && snap.data().map) ? snap.data().map : {};
+        renderBranchPanel();
     }, onSyncError));
 
     unsubs.push(db.collection('meta').doc('sets').onSnapshot(snap => {
@@ -524,7 +544,7 @@ function refreshAll() {
         ? branches.map(b => `<option>${esc(b)}</option>`).join('')
         : '<option value="">No branch yet, add one</option>';
     act.value = active;
-    $('quickBranchName').textContent = active || '—';
+    renderBranchPills(branches, active);
 
     const bf = $('branchFilter'), curB = bf.value;
     bf.innerHTML = '<option value="ALL">All Branches</option>' + branches.map(b => `<option>${esc(b)}</option>`).join('');
@@ -535,24 +555,16 @@ function refreshAll() {
     cf.innerHTML = '<option value="ALL">All Categories</option>' + categories.map(c => `<option>${esc(c.name)}</option>`).join('');
     cf.value = categories.some(c => c.name === curC) ? curC : 'ALL';
 
-    const tileBranch = act.value;
-    $('quickAddGrid').innerHTML = categories.length
-        ? categories.map((c, i) => `
-            <button onclick="openCountModal(${i})" class="relative flex flex-col items-center justify-center gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 hover:bg-white dark:hover:bg-slate-700 hover:shadow-md active:scale-95 transition">
-                <span class="absolute -top-2 -right-2 min-w-[1.5rem] h-6 px-1.5 rounded-full bg-brand-600 text-white text-xs font-bold flex items-center justify-center shadow">${countInBranch(c.name, tileBranch)}</span>
-                <i class="fa-solid ${c.icon} text-2xl text-brand-600 dark:text-brand-400"></i>
-                <span class="text-xs font-semibold text-center leading-tight">${esc(c.name)}</span>
-            </button>`).join('')
-        : '<p class="col-span-full text-sm text-slate-500">No categories yet. Click "Manage categories" to add.</p>';
 
     renderList();
     updateStats();
     renderSets();
+    renderBranchPanel();
 }
 
 function setActiveBranch(name) {
     localStorage.setItem(BRANCH_KEY, name);
-    $('quickBranchName').textContent = name || '—';
+    renderBranchPanel();
 }
 
 // =====================================================================
@@ -665,6 +677,89 @@ function deleteCategory(i) {
 // =====================================================================
 // QUICK ADD (tap a category tile)
 // =====================================================================
+// =====================================================================
+// BRANCH PANEL: pills, per-category cards with target and status
+// =====================================================================
+function renderBranchPills(branches, active) {
+    const box = $('branchPills'); if (!box) return;
+    box.innerHTML = branches.length
+        ? branches.map((b, i) => `
+            <button onclick="selectBranch(${i})" class="px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition ${b === active ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow' : 'bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:border-slate-500'}">${esc(b)}</button>`).join('')
+        : '<span class="text-sm text-slate-500">No branches yet</span>';
+}
+
+function selectBranch(i) {
+    const b = getAllBranches()[i];
+    if (!b) return;
+    $('activeBranch').value = b;
+    setActiveBranch(b);
+    refreshAll();
+}
+
+function renderBranchPanel() {
+    const branch = $('activeBranch') ? $('activeBranch').value : '';
+    $('panelBranchName').textContent = branch || '—';
+    const box = $('quickAddGrid');
+    if (!box) return;
+    if (!branch) {
+        box.innerHTML = '<p class="col-span-full text-sm text-slate-500">Add a branch first (Branches button).</p>';
+        $('panelSummary').textContent = '—';
+        return;
+    }
+    const tmap = targetsMap[branch] || {};
+    let done = 0, withTarget = 0;
+    box.innerHTML = categories.length ? categories.map((c, i) => {
+        const have = countInBranch(c.name, branch);
+        const t = parseInt(tmap[c.name]) || 0;
+        let chip, bar = '', sub;
+        if (t > 0) {
+            withTarget++;
+            const ok = have >= t;
+            if (ok) done++;
+            const pct = Math.min(100, Math.round(have / t * 100));
+            chip = ok
+                ? '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Complete</span>'
+                : `<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-50 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">Missing ${t - have}</span>`;
+            bar = `<div class="h-1.5 mt-3 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden"><div class="h-full ${ok ? 'bg-emerald-500' : 'bg-brand-500'}" style="width:${pct}%"></div></div>`;
+            sub = `${have} of ${t}`;
+        } else {
+            chip = '<span class="px-2 py-0.5 rounded-md text-xs text-slate-500 bg-slate-100 dark:bg-slate-700">No target</span>';
+            sub = 'in this branch';
+        }
+        return `
+        <button onclick="openCountModal(${i})" class="text-left p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-400 hover:shadow-md transition">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-700 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0"><i class="fa-solid ${c.icon}"></i></div>
+                    <div class="min-w-0">
+                        <p class="font-semibold truncate">${esc(c.name)}</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">${sub}</p>
+                    </div>
+                </div>
+                <div class="text-3xl font-bold tabular-nums">${have}</div>
+            </div>
+            <div class="mt-3 flex items-center justify-between">${chip}</div>${bar}
+        </button>`;
+    }).join('') : '<p class="col-span-full text-sm text-slate-500">No categories yet.</p>';
+    $('panelSummary').textContent = withTarget ? `${done} of ${withTarget} complete` : 'No targets set';
+}
+
+function saveTarget(catName, qty) {
+    const branch = $('countBranch').value;
+    if (!branch) return;
+    const m = JSON.parse(JSON.stringify(targetsMap));
+    m[branch] = m[branch] || {};
+    if (qty > 0) m[branch][catName] = qty; else delete m[branch][catName];
+    db.collection('meta').doc('targets').set({ map: m });
+}
+
+function saveTargetFromModal() {
+    const cat = categories[countCatIndex];
+    if (!cat) return;
+    saveTarget(cat.name, Math.max(0, parseInt($('countTarget').value) || 0));
+    showToast('Target saved', 'success');
+}
+
 // =====================================================================
 // SETS (bundles of items added to a branch in one tap)
 // =====================================================================
@@ -833,6 +928,7 @@ function renderCountInfo() {
     const branch = $('countBranch').value;
     $('countBranchLabel').textContent = branch;
     $('countNow').textContent = countInBranch(cat.name, branch);
+    $('countTarget').value = (targetsMap[branch] || {})[cat.name] || '';
 }
 
 function changeQty(d) {
@@ -1136,7 +1232,7 @@ function exportToExcel() {
 }
 
 function buildBackupPayload() {
-    return { app: 'Inventory with Shabee', exportedAt: new Date().toISOString(), count: assets.length, categories, sets: setList, branches: getAllBranches(), assets };
+    return { app: 'Inventory with Shabee', exportedAt: new Date().toISOString(), count: assets.length, categories, sets: setList, targets: targetsMap, branches: getAllBranches(), assets };
 }
 
 function downloadJSONBackup() {
@@ -1334,6 +1430,9 @@ async function restoreBackupPayload(payload) {
     if (Array.isArray(payload.sets) && payload.sets.length) {
         const extraSets = setList.filter(s => !payload.sets.some(p => p.name === s.name));
         setSetList([...payload.sets, ...extraSets]);
+    }
+    if (payload.targets && typeof payload.targets === 'object') {
+        db.collection('meta').doc('targets').set({ map: { ...targetsMap, ...payload.targets } });
     }
     const branchSet = new Set([...getAllBranches(), ...(payload.branches || []), ...incoming.map(a => a.branch).filter(Boolean)]);
     setBranchList([...branchSet].sort());
